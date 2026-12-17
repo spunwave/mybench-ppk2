@@ -15,6 +15,11 @@
 cmake_minimum_required(VERSION 3.16)
 project(mybench-ppk2 VERSION 0.4.0 LANGUAGES C)
 
+# Plain C: no Qt code generators when a Qt parent project (mybench) turns them on for everything.
+set(CMAKE_AUTOMOC OFF)
+set(CMAKE_AUTORCC OFF)
+set(CMAKE_AUTOUIC OFF)
+
 set(_ppk2_top OFF)
 if(CMAKE_SOURCE_DIR STREQUAL PROJECT_SOURCE_DIR)
     set(_ppk2_top ON)
