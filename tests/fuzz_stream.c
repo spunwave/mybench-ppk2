@@ -5,7 +5,7 @@
  * of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-/* libFuzzer target (LIBMYBENCH_FUZZ=ON, clang). */
+/* libFuzzer target (PPK2_FUZZ=ON, clang). */
 
 #include "libmybench/ppk2.h"
 
