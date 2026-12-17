@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Martin Dolez
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+find_dependency(libmybench 0.4)
+if(NOT WIN32)
+    find_dependency(Threads)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/mybench-ppk2Targets.cmake")
+check_required_components(mybench-ppk2)

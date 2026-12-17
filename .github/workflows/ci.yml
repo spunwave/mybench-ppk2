@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: MPL-2.0
+# SPDX-FileCopyrightText: 2026 Martin Dolez
+name: ci
+on: [push, pull_request]
+env:
+  # The libmybench this builds against (installed into a prefix first, with lmb-tool for the plugin test).
+  LIBMYBENCH_REF: main
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        shared: [OFF, ON]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: libmybench
+        shell: bash
+        run: |
+          git clone --depth 1 --branch "$LIBMYBENCH_REF" https://github.com/spunwave/libmybench.git "$RUNNER_TEMP/libmybench"
+          cmake -S "$RUNNER_TEMP/libmybench" -B "$RUNNER_TEMP/build-lmb" -DLIBMYBENCH_BUILD_TESTS=OFF \
+            -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/build-lmb" --config Release -j 4
+          cmake --install "$RUNNER_TEMP/build-lmb" --config Release --prefix "$RUNNER_TEMP/prefix"
+          echo "$RUNNER_TEMP/prefix/bin" >> "$GITHUB_PATH"   # the libmybench DLLs (Windows, shared)
+      - name: Configure
+        shell: bash
+        run: cmake -S . -B build -DPPK2_WERROR=ON -DBUILD_SHARED_LIBS=${{ matrix.shared }} -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix"
+      - name: Build
+        run: cmake --build build --config Release -j 4
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --timeout 300
+  sanitize-fuzz:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: libmybench
+        run: |
+          git clone --depth 1 --branch "$LIBMYBENCH_REF" https://github.com/spunwave/libmybench.git "$RUNNER_TEMP/libmybench"
+          cmake -S "$RUNNER_TEMP/libmybench" -B "$RUNNER_TEMP/build-lmb" -DLIBMYBENCH_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release
+          cmake --build "$RUNNER_TEMP/build-lmb" -j 4
+          cmake --install "$RUNNER_TEMP/build-lmb" --prefix "$RUNNER_TEMP/prefix"
+      - name: Build with ASan/UBSan and fuzz targets
+        run: |
+          CC=clang cmake -S . -B build -DPPK2_FUZZ=ON -DPPK2_WERROR=ON -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/prefix" \
+            "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all"
+          cmake --build build -j 4
+          ctest --test-dir build --output-on-failure --timeout 300
+      - name: Fuzz each target for 30 s
+        run: for f in meta stream file; do build/ppk2_fuzz_$f -max_total_time=30; done
